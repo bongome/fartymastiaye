@@ -1,0 +1,53 @@
+' СОЗДАНИЕ БАЗЫ McDonald's В MICROSOFT ACCESS
+' Инструкция: Alt+F11 -> Insert (Вставка) -> Module (Модуль).
+' Вставьте ВЕСЬ этот код в окно модуля. Поставьте курсор в SetupMcDonalds
+' и нажмите F5. После выполнения вернитесь в Access и сохраните файл .accdb.
+' Запускать в новой пустой базе Access.
+
+Option Compare Database
+Option Explicit
+
+Public Sub SetupMcDonalds()
+    Dim db As DAO.Database
+    Dim rel As DAO.Relation
+    Set db = CurrentDb
+
+    ' Таблица меню
+    db.Execute "CREATE TABLE menu (" & _
+        "id COUNTER CONSTRAINT pk_menu PRIMARY KEY, " & _
+        "[name] TEXT(100) NOT NULL, " & _
+        "category TEXT(50) NOT NULL, " & _
+        "price CURRENCY NOT NULL)", dbFailOnError
+
+    ' Таблица заказов
+    db.Execute "CREATE TABLE orders (" & _
+        "id COUNTER CONSTRAINT pk_orders PRIMARY KEY, " & _
+        "customer_name TEXT(100) NOT NULL, " & _
+        "order_date DATETIME NOT NULL)", dbFailOnError
+
+    ' Состав заказа
+    db.Execute "CREATE TABLE order_items (" & _
+        "id COUNTER CONSTRAINT pk_order_items PRIMARY KEY, " & _
+        "order_id LONG NOT NULL, " & _
+        "menu_id LONG NOT NULL, " & _
+        "quantity LONG NOT NULL)", dbFailOnError
+
+    ' Одно блюдо может встретиться в заказе только одной строкой.
+    ' Повторное добавление блюда делается увеличением quantity.
+    db.Execute "CREATE UNIQUE INDEX uq_order_menu ON order_items (order_id, menu_id)", dbFailOnError
+
+    ' Связь заказа с его позициями. Удаление заказа удаляет его позиции.
+    Set rel = db.CreateRelation("rel_orders_order_items", "orders", "order_items", dbRelationDeleteCascade)
+    rel.Fields.Append rel.CreateField("id")
+    rel.Fields("id").ForeignName = "order_id"
+    db.Relations.Append rel
+
+    ' Связь меню с позициями. Каскадное удаление выключено:
+    ' Access не даст удалить блюдо, которое используется в заказе.
+    Set rel = db.CreateRelation("rel_menu_order_items", "menu", "order_items")
+    rel.Fields.Append rel.CreateField("id")
+    rel.Fields("id").ForeignName = "menu_id"
+    db.Relations.Append rel
+
+    MsgBox "Готово! Созданы таблицы menu, orders и order_items, а также связи между ними.", vbInformation
+End Sub
